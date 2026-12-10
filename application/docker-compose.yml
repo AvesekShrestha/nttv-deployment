@@ -1,0 +1,253 @@
+services:
+  authentication_migration:
+    image: nttv-authentication:latest
+    env_file:
+      - ../../nttv-api/authentication/.env.docker
+    command:
+      - uv
+      - run
+      - alembic
+      - upgrade
+      - head
+    restart: "no"
+
+  authentication:
+    image: nttv-authentication:latest
+    build:
+      context: ../../nttv-api/authentication/
+      dockerfile: Dockerfile
+    depends_on:
+      authentication_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/authentication/.env.docker
+    command:
+      - uv
+      - run
+      - uvicorn
+      - src.authentication.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8001"
+    ports:
+      - "8001:8001"
+
+  auth_outbox_producer:
+    image: nttv-authentication:latest
+    depends_on:
+      authentication_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/authentication/.env.docker
+    command:
+      - uv
+      - run
+      - python
+      - -m
+      - src.authentication.commands.outbox_producer
+
+  ticket_migration:
+    image: nttv-ticket:latest
+    env_file:
+      - ../../nttv-api/ticket/.env.docker
+    command:
+      - uv
+      - run
+      - alembic
+      - upgrade
+      - head
+    restart: "no"
+
+  ticket:
+    image: nttv-ticket:latest
+    build:
+      context: ../../nttv-api/ticket/
+      dockerfile: Dockerfile
+    depends_on:
+      ticket_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/ticket/.env.docker
+    command:
+      - uv
+      - run
+      - uvicorn
+      - src.ticket.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8002"
+    ports:
+      - "8002:8002"
+
+  ticket_outbox_producer:
+    image: nttv-ticket:latest
+    depends_on:
+      ticket_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/ticket/.env.docker
+    command:
+      - uv
+      - run
+      - python
+      - -m
+      - src.ticket.commands.outbox_producer
+
+  ticket_dispatcher:
+    image: nttv-ticket:latest
+    depends_on:
+      ticket_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/ticket/.env.docker
+    command:
+      - uv
+      - run
+      - python
+      - -m
+      - src.ticket.commands.dispatcher
+
+  ticket_sla_worker:
+    image: nttv-ticket:latest
+    depends_on:
+      ticket_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/ticket/.env.docker
+    command:
+      - uv
+      - run
+      - python
+      - -m
+      - src.ticket.commands.sla_worker
+
+  analytics_migration:
+    image: nttv-analytics:latest
+    env_file:
+      - ../../nttv-api/analytics/.env.docker
+    command:
+      - uv
+      - run
+      - alembic
+      - upgrade
+      - head
+    restart: "no"
+
+  analytics:
+    image: nttv-analytics:latest
+    build:
+      context: ../../nttv-api/analytics/
+      dockerfile: Dockerfile
+    depends_on:
+      analytics_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/analytics/.env.docker
+    command:
+      - uv
+      - run
+      - uvicorn
+      - src.analytics.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8003"
+    ports:
+      - "8003:8003"
+
+  analytics_event_ingestion:
+    image: nttv-analytics:latest
+    depends_on:
+      analytics_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/analytics/.env.docker
+    command:
+      - uv
+      - run
+      - python
+      - -m
+      - src.analytics.commands.event_ingestion
+
+  analytics_event_processor:
+    image: nttv-analytics:latest
+    depends_on:
+      analytics_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/analytics/.env.docker
+    command:
+      - uv
+      - run
+      - python
+      - -m
+      - src.analytics.commands.event_processer
+
+  notification_migration:
+    image: nttv-notification:latest
+    env_file:
+      - ../../nttv-api/notification/.env.docker
+    command:
+      - uv
+      - run
+      - alembic
+      - upgrade
+      - head
+    restart: "no"
+
+  notification:
+    image: nttv-notification:latest
+    build:
+      context: ../../nttv-api/notification/
+      dockerfile: Dockerfile
+    depends_on:
+      notification_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/notification/.env.docker
+    command:
+      - uv
+      - run
+      - uvicorn
+      - src.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8004"
+    ports:
+      - "8004:8004"
+
+  notification_consumer:
+    image: nttv-notification:latest
+    depends_on:
+      notification_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/notification/.env.docker
+    command:
+      - uv
+      - run
+      - python
+      - -m
+      - src.infrastructure.messaging.kafka.consumer
+
+  notification_delivery:
+    image: nttv-notification:latest
+    depends_on:
+      notification_migration:
+        condition: service_completed_successfully
+    env_file:
+      - ../../nttv-api/notification/.env.docker
+    command:
+      - uv
+      - run
+      - python
+      - -m
+      - src.infrastructure.workers.delivery_worker
+
+networks:
+  default:
+    external: true
+    name: nttv-network

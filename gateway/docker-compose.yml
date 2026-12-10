@@ -1,0 +1,20 @@
+services:
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+
+    container_name: nttv-nginx
+
+    ports:
+      - "8080:80"
+
+    networks:
+      - nttv-network
+
+    restart: unless-stopped
+
+networks:
+  nttv-network:
+    external: true
+    name: nttv-network
