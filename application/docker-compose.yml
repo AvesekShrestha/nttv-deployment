@@ -211,7 +211,7 @@ services:
       - uv
       - run
       - uvicorn
-      - src.main:app
+      - src.notification.main:app
       - --host
       - 0.0.0.0
       - --port
@@ -219,7 +219,7 @@ services:
     ports:
       - "8004:8004"
 
-  notification_consumer:
+  notification_event_ingestion:
     image: nttv-notification:latest
     depends_on:
       notification_migration:
@@ -231,9 +231,9 @@ services:
       - run
       - python
       - -m
-      - src.infrastructure.messaging.kafka.consumer
+      - src.notification.commands.event_ingestion
 
-  notification_delivery:
+  notification_event_processor:
     image: nttv-notification:latest
     depends_on:
       notification_migration:
@@ -245,7 +245,7 @@ services:
       - run
       - python
       - -m
-      - src.infrastructure.workers.delivery_worker
+      - src.notification.commands.event_processor
 
 networks:
   default:
